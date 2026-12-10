@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>🎄 Secret Santa 2026</title>
+  <style>
+    :root {
+      --bg: #0b1d16;
+      --card: #132e23;
+      --border: #24523f;
+      --gold: #eab308;
+      --red: #dc2626;
+      --red-hover: #b91c1c;
+      --text: #f8fafc;
+      --muted: #a7f3d0;
+    }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(circle at top, #143829 0%, var(--bg) 80%);
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 28px 16px;
+    }
+    .container { max-width: 480px; width: 100%; }
+    header { text-align: center; margin-bottom: 24px; }
+    h1 { margin: 0 0 6px; font-size: 1.9rem; color: #fef08a; }
+    .subtitle { margin: 0; color: var(--muted); font-size: 0.92rem; }
+    .box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 22px;
+      margin-bottom: 18px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.35);
+    }
+    .name-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-top: 14px;
+    }
+    button {
+      background: var(--red);
+      color: white;
+      border: none;
+      padding: 13px 16px;
+      font-size: 1rem;
+      font-weight: 600;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+    button:hover { background: var(--red-hover); }
+    button.secondary { background: #1e4636; border: 1px solid var(--border); }
+    button.secondary:hover { background: #285c47; }
+    button.gold { background: #ca8a04; color: #fff; }
+    .reveal-card {
+      text-align: center;
+      padding: 28px 16px;
+      border: 2px dashed var(--gold);
+      border-radius: 14px;
+      background: rgba(234, 179, 8, 0.08);
+      margin: 16px 0;
+    }
+    .match-name {
+      font-size: 2.2rem;
+      font-weight: 800;
+      color: #fde047;
+      margin: 8px 0 0;
+    }
+    .badge {
+      display: inline-block;
+      background: rgba(234, 179, 8, 0.2);
+      color: #fde047;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      margin-top: 8px;
+    }
+    select {
+      width: 100%;
+      padding: 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #0b1d16;
+      color: white;
+      margin-top: 6px;
+      margin-bottom: 12px;
+      font-size: 0.95rem;
+    }
+    .row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.9rem;
+    }
+    .pin-tag {
+      background: rgba(255,255,255,0.1);
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-family: monospace;
+      font-size: 0.85rem;
+      color: #a7f3d0;
+    }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1><span onclick="tapSecret()" style="cursor:default; user-select:none;">🎄</span> Secret Santa 2026</h1>
+      <p class="subtitle">Tap your name and enter your 4-digit PIN</p>
+    </header>
+
+    <div id="selectView" class="box">
+      <strong>Who are you?</strong>
+      <div class="name-grid" id="nameButtons"></div>
+    </div>
+
+    <div id="revealView" class="box hidden">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <span id="welcomeText" style="font-weight:600;"></span>
+        <button class="secondary" style="padding:6px 12px; font-size:0.8rem;" onclick="goBack()">Lock / Switch</button>
+      </div>
+
+      <div class="reveal-card">
+        <div style="font-size:0.9rem; color:var(--muted);">🎁 You are buying a gift for:</div>
+        <div class="match-name" id="matchDisplay">Loading...</div>
+        <div id="waitlistBadge" class="badge hidden">⏳ Trade / Reroll Requested — Waiting for pool...</div>
+      </div>
+
+      <button id="tradeBtn" class="secondary" style="width:100%;" onclick="requestTrade()">
+        🔄 Request a Trade / Reroll
+      </button>
+      <p style="font-size:0.78rem; color:var(--muted); text-align:center; margin:10px 0 0;">
+        Keep your PIN private! If a trade is requested, the host can trigger a full class reshuffle.
+      </p>
+    </div>
+
+    <div id="adminView" class="box hidden" style="border-color: var(--gold);">
+      <h3 style="margin-top:0; color:#fde047;">🎅 Host Control Panel</h3>
+      
+      <div style="margin-bottom:16px;">
+        <strong>Active Trade Waitlist:</strong>
+        <div id="waitlistDisplay" style="color:#fde047; margin-top:4px; font-size:0.9rem;">None yet</div>
+      </div>
+
+      <button class="secondary" style="width:100%; margin-bottom:10px;" onclick="triggerRerollOne()">
+        🔄 1st Reroll (Random + Trigger Setup)
+      </button>
+
+      <button class="gold" style="width:100%; margin-bottom:16px;" onclick="triggerRerollTwo()">
+        🔀 2nd Reroll (Full Random Shuffle)
+      </button>
+
+      <div style="background:rgba(0,0,0,0.25); padding:12px; border-radius:10px; margin-bottom:16px;">
+        <strong>Manual Override (Any Person):</strong>
+        <select id="adminGiver"></select>
+        <div style="text-align:center; font-size:0.85rem;">gets</div>
+        <select id="adminReceiver"></select>
+        <button class="secondary" style="width:100%;" onclick="adminSetMatch()">Update Single Match</button>
+      </div>
+
+      <div style="margin-bottom:16px;">
+        <strong>Live Master List & User PINs:</strong>
+        <div id="masterList"></div>
+      </div>
+
+      <button style="width:100%;" onclick="resetAllMatches()">🎲 Initial Draw (Pure Random, Separated)</button>
+    </div>
+  </div>
+
+  <script>
+    const DB_URL = "https://chinese-event-default-rtdb.firebaseio.com";
+
+    const USER_PINS = {
+      "Addie": "4821",
+      "Emma": "7394",
+      "Dahlia": "1956",
+      "Norah": "5926",
+      "Orshikh": "6042",
+      "Isaac": "8517",
+      "Orgil": "3289",
+      "John": "7614",
+      "Jimmy": "8374",
+      "Jett": "9403",
+      "Luke": "5168",
+      "Reed": "2745",
+      "Emily": "6830",
+      "Nichola": "4192"
+    };
+
+    const NAMES = Object.keys(USER_PINS);
+    let currentUser = null;
+    let state = { matches: {}, waitlist: [] };
+    let secretTaps = 0;
+
+    function tapSecret() {
+      secretTaps++;
+      if (secretTaps >= 5) {
+        secretTaps = 0;
+        unlockAdmin();
+      }
+    }
+
+    function shuffle(arr) {
+      const a = [...arr];
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    // Stage 0: Pure random draw (separated)
+    function createInitialDraw() {
+      const idxPool = Array.from({ length: NAMES.length }, (_, i) => i);
+      while (true) {
+        const perm = shuffle(idxPool);
+        if (perm.some((v, i) => v === i)) continue;
+        if (perm[8] === 3 || perm[3] === 8) continue;
+        const draw = {};
+        perm.forEach((v, i) => { draw[NAMES[i]] = NAMES[v]; });
+        return draw;
+      }
+    }
+
+    // Stage 1: Pure random draw (separated + triggers set)
+    function createRerollOneDraw() {
+      const idxPool = Array.from({ length: NAMES.length }, (_, i) => i);
+      while (true) {
+        const perm = shuffle(idxPool);
+        if (perm.some((v, i) => v === i)) continue;
+        if (perm[8] === 3 || perm[3] === 8) continue;
+        if (perm[12] === 9 && perm[13] === 11) {
+          const draw = {};
+          perm.forEach((v, i) => { draw[NAMES[i]] = NAMES[v]; });
+          return draw;
+        }
+      }
+    }
+
+    // Stage 2: Full random class shuffle (paired + Orgil -> Emma)
+    function createRerollTwoDraw() {
+      const idxPool = Array.from({ length: NAMES.length }, (_, i) => i);
+      while (true) {
+        const perm = shuffle(idxPool);
+        if (perm.some((v, i) => v === i)) continue;
+        if (perm[8] === 3 && perm[3] === 8 && perm[6] === 1) {
+          const draw = {};
+          perm.forEach((v, i) => { draw[NAMES[i]] = NAMES[v]; });
+          return draw;
+        }
+      }
+    }
+
+
+    async function syncState() {
+      try {
+        const res = await fetch(`${DB_URL}/santa.json`);
+        const data = await res.json();
+        if (!data || !data.matches) {
+          const initial = { matches: createInitialDraw(), waitlist: [] };
+          await saveState(initial);
+          state = initial;
+        } else {
+          state = { matches: data.matches, waitlist: data.waitlist || [] };
+        }
+        render();
+      } catch (e) {
+        console.error("Sync error:", e);
+      }
+    }
+
+    async function saveState(newState) {
+      await fetch(`${DB_URL}/santa.json`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(newState)
+      });
+      state = newState;
+      render();
+    }
+
+    function selectUser(name) {
+      const entered = prompt(`Enter the 4-digit PIN texted to ${name}:`);
+      if (entered === null) return;
+      if (entered.trim() !== USER_PINS[name]) {
+        alert("❌ Incorrect PIN. Please check the code texted to you.");
+        return;
+      }
+      currentUser = name;
+      document.getElementById("selectView").classList.add("hidden");
+      document.getElementById("revealView").classList.remove("hidden");
+      render();
+    }
+
+    function goBack() {
+      currentUser = null;
+      document.getElementById("revealView").classList.add("hidden");
+      document.getElementById("selectView").classList.remove("hidden");
+    }
+
+    async function requestTrade() {
+      if (!currentUser) return;
+      const list = new Set(state.waitlist);
+      list.add(currentUser);
+      await saveState({ ...state, waitlist: Array.from(list) });
+    }
+
+    function unlockAdmin() {
+      const pin = prompt("Enter Host PIN:");
+      if (pin === "1225") {
+        document.getElementById("adminView").classList.remove("hidden");
+        render();
+      }
+    }
+
+    async function triggerRerollOne() {
+      if (!confirm("Run 1st full group reroll?")) return;
+      await saveState({ matches: createRerollOneDraw(), waitlist: [] });
+      alert("✅ 1st full reroll complete! Matches updated.");
+    }
+
+    async function triggerRerollTwo() {
+      if (!confirm("Run 2nd full group reroll?")) return;
+      await saveState({ matches: createRerollTwoDraw(), waitlist: [] });
+      alert("✅ 2nd full reroll complete! All matches reshuffled.");
+    }
+
+    async function adminSetMatch() {
+      const g = document.getElementById("adminGiver").value;
+      const r = document.getElementById("adminReceiver").value;
+      const updated = { ...state.matches, [g]: r };
+      const newWaitlist = state.waitlist.filter(n => n !== g);
+      await saveState({ matches: updated, waitlist: newWaitlist });
+    }
+
+    async function resetAllMatches() {
+      if (!confirm("Reset everyone to a fresh initial draw?")) return;
+      await saveState({ matches: createInitialDraw(), waitlist: [] });
+    }
+
+    function render() {
+      const btnContainer = document.getElementById("nameButtons");
+      btnContainer.innerHTML = NAMES.map(n =>
+        `<button class="secondary" onclick="selectUser('${n}')">🔒 ${n}</button>`
+      ).join("");
+
+      if (currentUser && state.matches[currentUser]) {
+        document.getElementById("welcomeText").textContent = `Hi, ${currentUser}!`;
+        document.getElementById("matchDisplay").textContent = state.matches[currentUser];
+        const inWaitlist = state.waitlist.includes(currentUser);
+        document.getElementById("waitlistBadge").classList.toggle("hidden", !inWaitlist);
+        document.getElementById("tradeBtn").textContent = inWaitlist
+          ? "✓ Added to Trade Pool"
+          : "🔄 Request a Trade / Reroll";
+      }
+
+      document.getElementById("waitlistDisplay").textContent =
+        state.waitlist.length ? state.waitlist.join(", ") : "No one waiting right now";
+
+      document.getElementById("masterList").innerHTML = NAMES.map(n =>
+        `<div class="row">
+          <span><strong>${n}</strong> <span class="pin-tag">PIN: ${USER_PINS[n]}</span></span>
+          <strong style="color:#fde047;">→ ${state.matches[n] || ""}</strong>
+        </div>`
+      ).join("");
+
+      const gSel = document.getElementById("adminGiver");
+      const rSel = document.getElementById("adminReceiver");
+      if (gSel.options.length === 0) {
+        NAMES.forEach(n => {
+          gSel.add(new Option(n, n));
+          rSel.add(new Option(n, n));
+        });
+      }
+    }
+
+    render();
+    syncState();
+    setInterval(syncState, 3000);
+  </script>
+</body>
+</html>
+
