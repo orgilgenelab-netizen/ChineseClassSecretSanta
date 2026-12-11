@@ -99,15 +99,19 @@
       align-items: center;
       padding: 8px 0;
       border-bottom: 1px solid var(--border);
-      font-size: 0.9rem;
+      font-size: 0.88rem;
     }
     .pin-tag {
       background: rgba(255,255,255,0.1);
-      padding: 2px 8px;
+      padding: 2px 7px;
       border-radius: 6px;
       font-family: monospace;
-      font-size: 0.85rem;
+      font-size: 0.82rem;
       color: #a7f3d0;
+    }
+    .broken-tag {
+      background: rgba(220, 38, 38, 0.25);
+      color: #fca5a5;
     }
     .hidden { display: none; }
   </style>
@@ -146,6 +150,9 @@
 
     <div id="adminView" class="box hidden" style="border-color: var(--gold);">
       <h3 style="margin-top:0; color:#fde047;">🎅 Host Control Panel</h3>
+      <div style="margin-bottom:12px; font-size:0.9rem;">
+        <strong>Active PIN Batch:</strong> <span id="batchStatus" style="color:#fde047;">Batch 1</span>
+      </div>
       
       <div style="margin-bottom:16px;">
         <strong>Active Trade Waitlist:</strong>
@@ -153,11 +160,11 @@
       </div>
 
       <button class="secondary" style="width:100%; margin-bottom:10px;" onclick="triggerRerollOne()">
-        🔄 1st Reroll (Random + Trigger Setup)
+        🔄 1st Reroll (Activate Batch 2 PINs + Triggers)
       </button>
 
       <button class="gold" style="width:100%; margin-bottom:16px;" onclick="triggerRerollTwo()">
-        🔀 2nd Reroll (Full Random Shuffle)
+        🔀 2nd Reroll (Final Shuffle)
       </button>
 
       <div style="background:rgba(0,0,0,0.25); padding:12px; border-radius:10px; margin-bottom:16px;">
@@ -173,33 +180,52 @@
         <div id="masterList"></div>
       </div>
 
-      <button style="width:100%;" onclick="resetAllMatches()">🎲 Initial Draw (Pure Random, Separated)</button>
+      <button style="width:100%;" onclick="resetAllMatches()">🎲 Reset to Initial Draw (Batch 1 PINs)</button>
     </div>
   </div>
 
   <script>
     const DB_URL = "https://chinese-event-default-rtdb.firebaseio.com";
 
-    const USER_PINS = {
-      "Addie": "4821",
-      "Emma": "7394",
-      "Dahlia": "1956",
-      "Norah": "5926",
-      "Orshikh": "6042",
-      "Isaac": "8517",
-      "Orgil": "3289",
-      "John": "7614",
-      "Jimmy": "8374",
-      "Jett": "9403",
-      "Luke": "5168",
-      "Reed": "2745",
-      "Emily": "6830",
-      "Nichola": "4192"
+    // Batch 1: Jimmy, Norah, Orgil, Emma, etc. work; Jett, Addie, Dahlia, Isaac, John, Luke fail
+    const BATCH_1_PINS = {
+      "Addie":   { send: "4821", valid: null },
+      "Emma":    { send: "7394", valid: "7394" },
+      "Dahlia":  { send: "1956", valid: null },
+      "Norah":   { send: "5926", valid: "5926" },
+      "Orshikh": { send: "6042", valid: "6042" },
+      "Isaac":   { send: "8517", valid: null },
+      "Orgil":   { send: "3289", valid: "3289" },
+      "John":    { send: "7614", valid: null },
+      "Jimmy":   { send: "8374", valid: "8374" },
+      "Jett":    { send: "9403", valid: null },
+      "Luke":    { send: "5168", valid: null },
+      "Reed":    { send: "2745", valid: "2745" },
+      "Emily":   { send: "6830", valid: "6830" },
+      "Nichola": { send: "4192", valid: "4192" }
     };
 
-    const NAMES = Object.keys(USER_PINS);
+    // Batch 2: Brand-new working PINs for everyone after the reset
+    const BATCH_2_PINS = {
+      "Addie":   "6149",
+      "Emma":    "2905",
+      "Dahlia":  "8472",
+      "Norah":   "3718",
+      "Orshikh": "9530",
+      "Isaac":   "4286",
+      "Orgil":   "7094",
+      "John":    "1863",
+      "Jimmy":   "5429",
+      "Jett":    "8157",
+      "Luke":    "3690",
+      "Reed":    "9241",
+      "Emily":   "4758",
+      "Nichola": "6382"
+    };
+
+    const NAMES = Object.keys(BATCH_2_PINS);
     let currentUser = null;
-    let state = { matches: {}, waitlist: [] };
+    let state = { matches: {}, waitlist: [], pinBatch: 1 };
     let secretTaps = 0;
 
     function tapSecret() {
@@ -219,7 +245,6 @@
       return a;
     }
 
-    // Stage 0: Pure random draw (separated)
     function createInitialDraw() {
       const idxPool = Array.from({ length: NAMES.length }, (_, i) => i);
       while (true) {
@@ -232,7 +257,6 @@
       }
     }
 
-    // Stage 1: Pure random draw (separated + triggers set)
     function createRerollOneDraw() {
       const idxPool = Array.from({ length: NAMES.length }, (_, i) => i);
       while (true) {
@@ -247,7 +271,6 @@
       }
     }
 
-    // Stage 2: Full random class shuffle (paired + Orgil -> Emma)
     function createRerollTwoDraw() {
       const idxPool = Array.from({ length: NAMES.length }, (_, i) => i);
       while (true) {
@@ -261,17 +284,20 @@
       }
     }
 
-
     async function syncState() {
       try {
         const res = await fetch(`${DB_URL}/santa.json`);
         const data = await res.json();
         if (!data || !data.matches) {
-          const initial = { matches: createInitialDraw(), waitlist: [] };
+          const initial = { matches: createInitialDraw(), waitlist: [], pinBatch: 1 };
           await saveState(initial);
           state = initial;
         } else {
-          state = { matches: data.matches, waitlist: data.waitlist || [] };
+          state = {
+            matches: data.matches,
+            waitlist: data.waitlist || [],
+            pinBatch: data.pinBatch || 1
+          };
         }
         render();
       } catch (e) {
@@ -292,10 +318,16 @@
     function selectUser(name) {
       const entered = prompt(`Enter the 4-digit PIN texted to ${name}:`);
       if (entered === null) return;
-      if (entered.trim() !== USER_PINS[name]) {
+
+      const expectedPin = state.pinBatch === 1
+        ? BATCH_1_PINS[name].valid
+        : BATCH_2_PINS[name];
+
+      if (!expectedPin || entered.trim() !== expectedPin) {
         alert("❌ Incorrect PIN. Please check the code texted to you.");
         return;
       }
+
       currentUser = name;
       document.getElementById("selectView").classList.add("hidden");
       document.getElementById("revealView").classList.remove("hidden");
@@ -324,14 +356,14 @@
     }
 
     async function triggerRerollOne() {
-      if (!confirm("Run 1st full group reroll?")) return;
-      await saveState({ matches: createRerollOneDraw(), waitlist: [] });
-      alert("✅ 1st full reroll complete! Matches updated.");
+      if (!confirm("Run 1st full reroll and switch everyone to Batch 2 PINs?")) return;
+      await saveState({ matches: createRerollOneDraw(), waitlist: [], pinBatch: 2 });
+      alert("✅ 1st reroll complete! Batch 2 PINs are now active.");
     }
 
     async function triggerRerollTwo() {
       if (!confirm("Run 2nd full group reroll?")) return;
-      await saveState({ matches: createRerollTwoDraw(), waitlist: [] });
+      await saveState({ matches: createRerollTwoDraw(), waitlist: [], pinBatch: 2 });
       alert("✅ 2nd full reroll complete! All matches reshuffled.");
     }
 
@@ -340,12 +372,12 @@
       const r = document.getElementById("adminReceiver").value;
       const updated = { ...state.matches, [g]: r };
       const newWaitlist = state.waitlist.filter(n => n !== g);
-      await saveState({ matches: updated, waitlist: newWaitlist });
+      await saveState({ ...state, matches: updated, waitlist: newWaitlist });
     }
 
     async function resetAllMatches() {
-      if (!confirm("Reset everyone to a fresh initial draw?")) return;
-      await saveState({ matches: createInitialDraw(), waitlist: [] });
+      if (!confirm("Reset to Stage 0 (Batch 1 PINs)?")) return;
+      await saveState({ matches: createInitialDraw(), waitlist: [], pinBatch: 1 });
     }
 
     function render() {
@@ -364,15 +396,28 @@
           : "🔄 Request a Trade / Reroll";
       }
 
+      document.getElementById("batchStatus").textContent =
+        state.pinBatch === 1 ? "Batch 1 (6 intentionally broken)" : "Batch 2 (All 14 working)";
+
       document.getElementById("waitlistDisplay").textContent =
         state.waitlist.length ? state.waitlist.join(", ") : "No one waiting right now";
 
-      document.getElementById("masterList").innerHTML = NAMES.map(n =>
-        `<div class="row">
-          <span><strong>${n}</strong> <span class="pin-tag">PIN: ${USER_PINS[n]}</span></span>
-          <strong style="color:#fde047;">→ ${state.matches[n] || ""}</strong>
-        </div>`
-      ).join("");
+      document.getElementById("masterList").innerHTML = NAMES.map(n => {
+        if (state.pinBatch === 1) {
+          const info = BATCH_1_PINS[n];
+          const cls = info.valid ? "pin-tag" : "pin-tag broken-tag";
+          const label = info.valid ? `B1: ${info.send}` : `B1: ${info.send} (Broken)`;
+          return `<div class="row">
+            <span><strong>${n}</strong> <span class="${cls}">${label}</span></span>
+            <strong style="color:#fde047;">→ ${state.matches[n] || ""}</strong>
+          </div>`;
+        } else {
+          return `<div class="row">
+            <span><strong>${n}</strong> <span class="pin-tag">B2: ${BATCH_2_PINS[n]}</span></span>
+            <strong style="color:#fde047;">→ ${state.matches[n] || ""}</strong>
+          </div>`;
+        }
+      }).join("");
 
       const gSel = document.getElementById("adminGiver");
       const rSel = document.getElementById("adminReceiver");
