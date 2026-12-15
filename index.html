@@ -279,7 +279,7 @@
 
     async function syncState() {
       try {
-        const res = await fetch(`${DB_URL}/santa.json`);
+        const res = await fetch(`${DB_URL}/santa_luu.json`);
         const data = await res.json();
         if (!data || !data.matches) {
           const initial = { matches: createInitialDraw(), waitlist: [], stage: 0 };
@@ -299,7 +299,7 @@
     }
 
     async function saveState(newState) {
-      await fetch(`${DB_URL}/santa.json`, {
+      await fetch(`${DB_URL}/santa_luu.json`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(newState)
