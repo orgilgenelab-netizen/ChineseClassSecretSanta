@@ -277,22 +277,18 @@
       }
     }
 
-    async function syncState() {
+        async function syncState() {
       try {
         const res = await fetch(`${DB_URL}/santa_luu.json`);
         const data = await res.json();
-        if (!data || !data.matches) {
-          const initial = { matches: createInitialDraw(), waitlist: [], stage: 0 };
-          await saveState(initial);
-          state = initial;
-        } else {
+        if (data && data.matches) {
           state = {
             matches: data.matches,
             waitlist: data.waitlist || [],
             stage: data.stage || 0
           };
+          render();
         }
-        render();
       } catch (e) {
         console.error("Sync error:", e);
       }
